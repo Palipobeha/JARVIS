@@ -17,7 +17,7 @@ Rozumie po slovensky aj po anglicky.
 
 1. V repozitári choď do **Settings → Pages**.
 2. V časti *Build and deployment* nastav **Source: Deploy from a branch**, **Branch: `main`** a priečinok **`/ (root)`**. Potom daj **Save**.
-3. O 1–2 minúty bude Jarvis bežať na adrese `https://palipobeha.github.io/jarvis/`.
+3. O 1–2 minúty bude Jarvis bežať na adrese `https://palipobeha.github.io/JARVIS/`.
 
 > GitHub Pages je zadarmo len pre **verejné** (public) repozitáre. Kľúče v kóde nie sú, ukladajú sa iba v tvojom zariadení.
 
