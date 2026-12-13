@@ -6,6 +6,7 @@ Rozumie po slovensky aj po anglicky.
 ## Čo vie
 
 - rozprávať sa hlasom alebo písaním (Gemini, zadarmo),
+- vyhľadávať aktuálne informácie na webe (Google),
 - **poslať úlohu Claudovi**: otvorí Clauda s pripraveným zadaním (v rámci tvojho predplatného),
 - čítať a pridávať udalosti v **Google Kalendári**,
 - nastavovať **pripomienky**, ktoré ti v telefóne pípnu cez Google Kalendár,

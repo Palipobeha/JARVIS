@@ -2,6 +2,7 @@
 import * as G from "./google.js";
 const D = () => import("./docs.js");
 import * as GH from "./github.js";
+import { searchWeb } from "./gemini.js";
 
 const obj = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
 const str = (description) => ({ type: "string", description });
@@ -89,6 +90,11 @@ export const TOOL_DEFS = [
     ),
   },
   {
+    name: "web_search",
+    description: "Vyhľadá aktuálne informácie na webe cez Google (počasie, správy, otváracie hodiny, ceny, výsledky, fakty, ktoré sa menia). Použi vždy, keď si nie si istý alebo ide o niečo aktuálne.",
+    input_schema: obj({ query: str("Čo hľadať, celou vetou") }, ["query"]),
+  },
+  {
     name: "send_to_claude",
     description: "Odovzdá úlohu Claudovi (silnejšia AI v aplikácii Claude, ktorú má používateľ predplatenú). Použi, keď to používateľ chce („pošli to Claudovi“), alebo keď ide o náročnú úlohu: dlhé kvalitné texty, programovanie, zložitá analýza. Napíš kompletné, samostatné zadanie, aby Claude nepotreboval ďalší kontext.",
     input_schema: obj({ prompt: str("Kompletné zadanie pre Clauda v jazyku používateľa") }, ["prompt"]),
@@ -131,6 +137,7 @@ export async function runTool(name, input, settings, onFile, onClaude) {
     case "create_word": { const f = await (await D()).makeWord(input); onFile(f); return { created: f.name }; }
     case "create_powerpoint": { const f = await (await D()).makePptx(input); onFile(f); return { created: f.name }; }
     case "create_excel": { const f = await (await D()).makeExcel(input); onFile(f); return { created: f.name }; }
+    case "web_search": return searchWeb({ apiKey: settings.geminiKey, model: settings.model, query: input.query });
     case "send_to_claude": onClaude(input.prompt); return { ok: true, note: "Používateľovi sa zobrazilo tlačidlo na otvorenie Clauda so zadaním (po ťuknutí sa zadanie aj skopíruje)." };
     case "github_list_repos": return GH.listRepos(settings.githubToken);
     case "github_create_repo": return GH.createRepo(settings.githubToken, input);
@@ -153,5 +160,6 @@ export const TOOL_LABELS = {
   github_list_repos: "🐙 Načítavam repozitáre",
   github_create_repo: "🐙 Vytváram repozitár",
   github_write_file: "🐙 Zapisujem súbor",
+  web_search: "🔎 Hľadám na webe",
   send_to_claude: "🟠 Pripravujem úlohu pre Clauda",
 };

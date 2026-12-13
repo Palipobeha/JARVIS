@@ -52,3 +52,24 @@ export async function listModels(apiKey) {
     .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent") && /gemini/i.test(m.name) && !/(tts|image|embedding|audio|live)/i.test(m.name))
     .map((m) => ({ id: m.name.replace(/^models\//, ""), label: m.displayName || m.name }));
 }
+
+// Vyhľadávanie na webe: samostatná požiadavka s nástrojom Google Search
+// (Gemini nedovoľuje spojiť Google Search s vlastnými nástrojmi v jednej požiadavke)
+export async function searchWeb({ apiKey, model, query }) {
+  const res = await fetch(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: `Vyhľadaj na webe a vecne odpovedz (s dátumami a číslami, ak sú dôležité): ${query}` }] }],
+      tools: [{ google_search: {} }],
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new GeminiError(res.status, data?.error?.message || res.statusText);
+  const cand = data.candidates?.[0];
+  const answer = (cand?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join("").trim();
+  const sources = (cand?.groundingMetadata?.groundingChunks || [])
+    .map((c) => c.web).filter(Boolean).slice(0, 5).map((w) => ({ title: w.title, url: w.uri }));
+  if (!answer) throw new Error("Vyhľadávanie nevrátilo výsledok.");
+  return { answer, sources };
+}
