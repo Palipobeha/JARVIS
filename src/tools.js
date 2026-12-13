@@ -82,11 +82,16 @@ export const TOOL_DEFS = [
         filename: str("Názov súboru bez prípony"),
         sheets: {
           type: "array",
-          items: obj({ name: str("Názov hárku"), rows: { type: "array", items: { type: "array", items: { type: ["string", "number", "boolean", "null"] } } } }),
+          items: obj({ name: str("Názov hárku"), rows: { type: "array", description: "Riadky tabuľky; každý riadok je zoznam buniek ako text (čísla píš ako 12.5)", items: { type: "array", items: { type: "string" } } } }),
         },
       },
       ["filename", "sheets"],
     ),
+  },
+  {
+    name: "send_to_claude",
+    description: "Odovzdá úlohu Claudovi (silnejšia AI v aplikácii Claude, ktorú má používateľ predplatenú). Použi, keď to používateľ chce („pošli to Claudovi“), alebo keď ide o náročnú úlohu: dlhé kvalitné texty, programovanie, zložitá analýza. Napíš kompletné, samostatné zadanie, aby Claude nepotreboval ďalší kontext.",
+    input_schema: obj({ prompt: str("Kompletné zadanie pre Clauda v jazyku používateľa") }, ["prompt"]),
   },
   { name: "github_list_repos", description: "Zobrazí posledné GitHub repozitáre používateľa.", input_schema: obj({}) },
   {
@@ -109,9 +114,8 @@ export const TOOL_DEFS = [
   },
 ];
 
-export const SERVER_TOOLS = [{ type: "web_search_20260318", name: "web_search", max_uses: 3 }];
 
-export async function runTool(name, input, settings, onFile) {
+export async function runTool(name, input, settings, onFile, onClaude) {
   const cid = settings.googleClientId;
   switch (name) {
     case "calendar_list_events": return G.listEvents(cid, input);
@@ -127,6 +131,7 @@ export async function runTool(name, input, settings, onFile) {
     case "create_word": { const f = await (await D()).makeWord(input); onFile(f); return { created: f.name }; }
     case "create_powerpoint": { const f = await (await D()).makePptx(input); onFile(f); return { created: f.name }; }
     case "create_excel": { const f = await (await D()).makeExcel(input); onFile(f); return { created: f.name }; }
+    case "send_to_claude": onClaude(input.prompt); return { ok: true, note: "Používateľovi sa zobrazilo tlačidlo na otvorenie Clauda so zadaním (po ťuknutí sa zadanie aj skopíruje)." };
     case "github_list_repos": return GH.listRepos(settings.githubToken);
     case "github_create_repo": return GH.createRepo(settings.githubToken, input);
     case "github_write_file": return GH.putFile(settings.githubToken, input);
@@ -148,5 +153,5 @@ export const TOOL_LABELS = {
   github_list_repos: "🐙 Načítavam repozitáre",
   github_create_repo: "🐙 Vytváram repozitár",
   github_write_file: "🐙 Zapisujem súbor",
-  web_search: "🔎 Hľadám na webe",
+  send_to_claude: "🟠 Pripravujem úlohu pre Clauda",
 };

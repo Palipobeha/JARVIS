@@ -1,17 +1,17 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { TOOL_DEFS, SERVER_TOOLS, runTool, TOOL_LABELS } from "./tools.js";
+import { TOOL_DEFS, runTool, TOOL_LABELS } from "./tools.js";
+import { generate, listModels, toGeminiTools, GeminiError } from "./gemini.js";
 
-const MODEL = "claude-opus-5-5";
+const GEMINI_TOOLS = toGeminiTools(TOOL_DEFS);
 const $ = (s) => document.querySelector(s);
 
 // ---------- Nastavenia ----------
 const SETTINGS_KEY = "jarvis.settings";
-const defaults = { apiKey: "", googleClientId: "", githubToken: "", lang: "sk-SK", effort: "low", speak: true, conversation: false, name: "" };
+const defaults = { geminiKey: "", model: "gemini-flash-latest", googleClientId: "", githubToken: "", lang: "sk-SK", speak: true, conversation: false, name: "" };
 let settings = { ...defaults, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 // ---------- História ----------
-const HIST_KEY = "jarvis.history";
+const HIST_KEY = "jarvis.history.gemini";
 let messages = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
 const saveHistory = () => {
   try { localStorage.setItem(HIST_KEY, JSON.stringify(messages.slice(-60))); } catch {}
@@ -21,7 +21,8 @@ function systemPrompt() {
   return `Si J.A.R.V.I.S., osobný hlasový asistent${settings.name ? " používateľa menom " + settings.name : ""}. Si pohotový, zdvorilý, s jemným humorom.
 Jazyk: odpovedaj v jazyku, ktorým používateľ práve hovorí – po slovensky alebo po anglicky.
 Tvoje odpovede sa často čítajú nahlas, preto v bežnej konverzácii odpovedaj stručne (1–3 vety), bez markdownu, tabuliek a emoji. Dlhší text píš len keď si ho používateľ výslovne vyžiada.
-Máš nástroje na Google Kalendár, pripomienky, úlohy, vytváranie Word/PowerPoint/Excel súborov, GitHub repozitáre a vyhľadávanie na webe. Keď používateľ chce niečo z toho, použi nástroj, nevymýšľaj výsledky.
+Máš nástroje na Google Kalendár, pripomienky, úlohy, vytváranie Word/PowerPoint/Excel súborov a GitHub repozitáre. Keď používateľ chce niečo z toho, použi nástroj, nevymýšľaj výsledky.
+Používateľ má predplatenú aplikáciu Claude (silnejšia AI). Keď povie „pošli to Claudovi“ alebo ide o náročnú úlohu (dlhý kvalitný text, programovanie, zložitá analýza), použi nástroj send_to_claude s kompletným zadaním.
 Časy zadávaj v ISO 8601 s posunom časového pásma používateľa. Ak chýba podstatný údaj (napr. čas stretnutia), krátko sa opýtaj.
 Pred mazaním udalostí sa vždy uisti, že to používateľ naozaj chce. Po vytvorení súboru len krátko povedz, že je pripravený na stiahnutie.`;
 }
@@ -62,93 +63,97 @@ function setState(s) { document.body.dataset.state = s; }
 function renderHistory() {
   log.innerHTML = "";
   for (const m of messages) {
-    if (m.role === "user") {
-      const t = typeof m.content === "string" ? m.content : m.content.find?.((b) => b.type === "text")?.text;
-      if (t) addBubble("user", t.replace(/^\[Teraz je[^\]]*\]\s*/, ""));
-    } else if (m.role === "assistant") {
-      const t = m.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-      if (t) addBubble("assistant", t);
-    }
+    const t = (m.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join("\n").trim();
+    if (!t) continue;
+    if (m.role === "user") addBubble("user", t.replace(/^\[Teraz je[^\]]*\]\s*/, ""));
+    else addBubble("assistant", t);
   }
 }
 
-// ---------- Claude ----------
+// ---------- Odovzdanie Claudovi ----------
+function addClaudeHandoff(prompt) {
+  const wrap = document.createElement("div");
+  wrap.className = "msg handoff";
+  const p = document.createElement("div");
+  p.className = "prompt";
+  p.textContent = prompt;
+  const a = document.createElement("a");
+  a.href = "https://claude.ai/new?q=" + encodeURIComponent(prompt);
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.textContent = "Otvoriť v Claude ↗";
+  a.addEventListener("click", () => { navigator.clipboard?.writeText(prompt).catch(() => {}); });
+  const hint = document.createElement("div");
+  hint.className = "hint";
+  hint.textContent = "Ak sa zadanie v Claude nevyplní samo, len ho tam vlož (je skopírované).";
+  wrap.append(p, a, hint);
+  log.appendChild(wrap);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ---------- Gemini ----------
 let busy = false;
 async function ask(userText) {
   if (!userText.trim() || busy) return;
-  if (!settings.apiKey) { openSettings(); addBubble("assistant", "Najprv zadaj Claude API kľúč v nastaveniach (⚙️)."); return; }
+  if (!settings.geminiKey) { openSettings(); addBubble("assistant", "Najprv zadaj Gemini API kľúč v nastaveniach (⚙️)."); return; }
   busy = true;
   stopSpeaking();
   addBubble("user", userText);
-  messages.push({ role: "user", content: [{ type: "text", text: `${nowNote()}\n${userText}` }] });
+  const startLen = messages.length;
+  messages.push({ role: "user", parts: [{ text: `${nowNote()}\n${userText}` }] });
   setState("thinking");
   setStatus("Premýšľam…");
 
-  const client = new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true });
   let finalText = "";
   try {
-    for (let i = 0; i < 12; i++) {
-      const resp = await client.beta.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        thinking: { type: "adaptive" },
-        output_config: { effort: settings.effort },
-        system: [{ type: "text", text: systemPrompt(), cache_control: { type: "ephemeral" } }],
-        tools: [...TOOL_DEFS, ...SERVER_TOOLS],
-        messages,
-      });
-      messages.push({ role: "assistant", content: resp.content });
-
-      for (const b of resp.content) {
-        if (b.type === "server_tool_use") setStatus(TOOL_LABELS[b.name] || "Pracujem…");
+    for (let i = 0; i < 10; i++) {
+      const data = await generate({ apiKey: settings.geminiKey, model: settings.model, system: systemPrompt(), contents: messages, tools: GEMINI_TOOLS });
+      const cand = data.candidates?.[0];
+      if (!cand?.content?.parts?.length) {
+        const why = data.promptFeedback?.blockReason || cand?.finishReason || "prázdna odpoveď";
+        throw new Error("Gemini neodpovedal (" + why + ").");
       }
-      const text = resp.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
+      const content = { role: "model", parts: cand.content.parts };
+      messages.push(content);
+      const text = content.parts.filter((p) => p.text && !p.thought).map((p) => p.text).join("").trim();
+      const calls = content.parts.filter((p) => p.functionCall).map((p) => p.functionCall);
 
-      if (resp.stop_reason === "refusal") {
-        finalText = text || "Prepáč, s týmto ti nepomôžem.";
-        addBubble("assistant", finalText);
-        break;
-      }
-      if (resp.stop_reason === "pause_turn") continue;
-
-      if (resp.stop_reason === "tool_use") {
+      if (calls.length) {
         if (text) addBubble("assistant", text);
-        const calls = resp.content.filter((b) => b.type === "tool_use");
         const results = await Promise.all(
           calls.map(async (c) => {
             setStatus(TOOL_LABELS[c.name] || "Pracujem…");
             const note = addBubble("tool", TOOL_LABELS[c.name] || c.name);
             try {
-              const out = await runTool(c.name, c.input ?? {}, settings, addFile);
+              const out = await runTool(c.name, c.args ?? {}, settings, addFile, addClaudeHandoff);
               note.textContent += " ✓";
-              return { type: "tool_result", tool_use_id: c.id, content: JSON.stringify(out) };
+              return { functionResponse: { name: c.name, ...(c.id ? { id: c.id } : {}), response: { result: out } } };
             } catch (e) {
               note.textContent += " ✗ " + e.message;
-              return { type: "tool_result", tool_use_id: c.id, content: String(e.message || e), is_error: true };
+              return { functionResponse: { name: c.name, ...(c.id ? { id: c.id } : {}), response: { error: String(e.message || e) } } };
             }
           }),
         );
-        messages.push({ role: "user", content: results });
+        messages.push({ role: "user", parts: results });
         setStatus("Premýšľam…");
         continue;
       }
 
       finalText = text;
       if (text) addBubble("assistant", text);
-      if (resp.stop_reason === "max_tokens") addBubble("tool", "(odpoveď bola príliš dlhá a skrátila sa)");
+      if (cand.finishReason === "MAX_TOKENS") addBubble("tool", "(odpoveď bola príliš dlhá a skrátila sa)");
       break;
     }
   } catch (e) {
     let msg = e?.message || String(e);
-    if (e instanceof Anthropic.AuthenticationError) msg = "Neplatný Claude API kľúč – skontroluj nastavenia.";
-    else if (e instanceof Anthropic.RateLimitError) msg = "Príliš veľa požiadaviek, skús o chvíľu.";
-    else if (e instanceof Anthropic.APIConnectionError) msg = "Nedá sa spojiť s Claude – skontroluj internet.";
+    if (e instanceof GeminiError) {
+      if (e.status === 400 && /api key/i.test(msg)) msg = "Neplatný Gemini API kľúč – skontroluj nastavenia.";
+      else if (e.status === 429) msg = "Minul sa bezplatný limit Gemini (za minútu alebo za deň). Skús o chvíľu, prípadne zajtra.";
+      else if (e.status === 404) msg = "Model „" + settings.model + "“ neexistuje – vyber iný v nastaveniach.";
+      else msg = "Gemini: " + msg;
+    } else if (e instanceof TypeError) msg = "Nedá sa spojiť s Gemini – skontroluj internet.";
     addBubble("tool", "⚠️ " + msg);
-    // odstráň nedokončený ťah, aby história ostala platná
-    while (messages.length && messages[messages.length - 1].role !== "assistant") messages.pop();
-    if (messages.length && messages[messages.length - 1].content.some?.((b) => b.type === "tool_use")) messages.pop();
+    messages.length = startLen; // zahoď nedokončený ťah, aby história ostala platná
   } finally {
     busy = false;
     saveHistory();
@@ -232,11 +237,11 @@ if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => speechS
 // ---------- Nastavenia (dialóg) ----------
 const dlg = $("#settings");
 function openSettings() {
-  $("#s-apikey").value = settings.apiKey;
+  $("#s-apikey").value = settings.geminiKey;
+  fillModels();
   $("#s-google").value = settings.googleClientId;
   $("#s-github").value = settings.githubToken;
   $("#s-name").value = settings.name;
-  $("#s-effort").value = settings.effort;
   $("#s-speak").checked = settings.speak;
   $("#s-conv").checked = settings.conversation;
   $("#s-origin").textContent = location.origin;
@@ -244,16 +249,29 @@ function openSettings() {
 }
 $("#s-save").addEventListener("click", (e) => {
   e.preventDefault();
-  settings.apiKey = $("#s-apikey").value.trim();
+  settings.geminiKey = $("#s-apikey").value.trim();
+  settings.model = $("#s-model").value || settings.model;
   settings.googleClientId = $("#s-google").value.trim();
   settings.githubToken = $("#s-github").value.trim();
   settings.name = $("#s-name").value.trim();
-  settings.effort = $("#s-effort").value;
   settings.speak = $("#s-speak").checked;
   settings.conversation = $("#s-conv").checked;
   saveSettings();
   dlg.close();
 });
+async function fillModels() {
+  const sel = $("#s-model");
+  const key = $("#s-apikey").value.trim();
+  const set = (opts) => {
+    sel.innerHTML = "";
+    for (const o of opts) sel.add(new Option(o.label, o.id, false, o.id === settings.model));
+    if (![...sel.options].some((o) => o.value === settings.model)) sel.add(new Option(settings.model, settings.model, true, true));
+  };
+  set([{ id: "gemini-flash-latest", label: "Gemini Flash (najnovší)" }]);
+  if (!key) return;
+  try { set(await listModels(key)); } catch {}
+}
+$("#s-apikey").addEventListener("change", fillModels);
 $("#s-cancel").addEventListener("click", (e) => { e.preventDefault(); dlg.close(); });
 $("#s-wipe").addEventListener("click", (e) => {
   e.preventDefault();
@@ -279,6 +297,6 @@ $("#form").addEventListener("submit", (e) => {
 updateLangBtn();
 renderHistory();
 setState("idle");
-if (!settings.apiKey) openSettings();
+if (!settings.geminiKey) openSettings();
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

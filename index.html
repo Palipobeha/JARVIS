@@ -40,18 +40,12 @@
     <form method="dialog">
       <h2>Nastavenia</h2>
       <p class="hint">Kľúče sa ukladajú iba v tomto zariadení (v prehliadači). Nikomu ich neposielaj.</p>
-      <label>Claude API kľúč <input id="s-apikey" type="password" placeholder="sk-ant-…" autocomplete="off" /></label>
+      <label>Gemini API kľúč (zadarmo z aistudio.google.com) <input id="s-apikey" type="password" placeholder="AIza…" autocomplete="off" /></label>
+      <label>Model <select id="s-model"></select></label>
       <label>Google Client ID <input id="s-google" placeholder="….apps.googleusercontent.com" autocomplete="off" /></label>
       <p class="hint">Do Google Cloud ako „Authorized JavaScript origin“ zadaj: <code id="s-origin"></code></p>
       <label>GitHub token <input id="s-github" type="password" placeholder="github_pat_…" autocomplete="off" /></label>
       <label>Ako ťa mám oslovovať <input id="s-name" placeholder="napr. Pavol" /></label>
-      <label>Hĺbka premýšľania
-        <select id="s-effort">
-          <option value="low">Rýchla (odporúčané pre hlas)</option>
-          <option value="medium">Stredná</option>
-          <option value="high">Dôkladná (pomalšia, drahšia)</option>
-        </select>
-      </label>
       <label class="check"><input id="s-speak" type="checkbox" /> Čítať odpovede nahlas</label>
       <label class="check"><input id="s-conv" type="checkbox" /> Konverzačný režim (po odpovedi znova počúvať)</label>
       <div class="row">

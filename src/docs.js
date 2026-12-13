@@ -51,7 +51,8 @@ export async function makePptx({ filename, title, subtitle, slides = [] }) {
 export async function makeExcel({ filename, sheets = [] }) {
   const wb = XLSX.utils.book_new();
   sheets.forEach((sh, i) => {
-    const ws = XLSX.utils.aoa_to_sheet(sh.rows || []);
+    const toCell = (c) => (typeof c === "string" && /^-?\d+([.,]\d+)?$/.test(c.trim()) ? Number(c.trim().replace(",", ".")) : c);
+    const ws = XLSX.utils.aoa_to_sheet((sh.rows || []).map((r) => r.map(toCell)));
     const widths = [];
     for (const row of sh.rows || []) row.forEach((c, j) => (widths[j] = Math.max(widths[j] || 8, String(c ?? "").length + 2)));
     ws["!cols"] = widths.map((w) => ({ wch: Math.min(w, 60) }));

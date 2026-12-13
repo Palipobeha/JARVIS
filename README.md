@@ -1,11 +1,12 @@
 # J.A.R.V.I.S.
 
-Osobný hlasový asistent postavený na Claude. Funguje v mobile (Android, Chrome) aj na PC.
+Osobný hlasový asistent poháňaný **Google Gemini (bezplatný plán)**, s odovzdávaním náročných úloh do aplikácie **Claude**. Funguje v mobile (Android, Chrome) aj na PC.
 Rozumie po slovensky aj po anglicky.
 
 ## Čo vie
 
-- rozprávať sa hlasom alebo písaním (Claude Opus 5.5) a vyhľadávať na webe,
+- rozprávať sa hlasom alebo písaním (Gemini, zadarmo),
+- **poslať úlohu Claudovi**: otvorí Clauda s pripraveným zadaním (v rámci tvojho predplatného),
 - čítať a pridávať udalosti v **Google Kalendári**,
 - nastavovať **pripomienky**, ktoré ti v telefóne pípnu cez Google Kalendár,
 - spravovať **úlohy** (Google Tasks),
@@ -24,11 +25,18 @@ Rozumie po slovensky aj po anglicky.
 
 | Pole | Kde ho získaš |
 |---|---|
-| Claude API kľúč | console.anthropic.com → API Keys |
+| Gemini API kľúč | aistudio.google.com → Get API key → Create API key (zadarmo, bez karty) |
 | Google Client ID | console.cloud.google.com → Credentials → OAuth client ID (Web application). Do *Authorized JavaScript origins* zadaj `https://palipobeha.github.io`. |
 | GitHub token | github.com → Settings → Developer settings → Fine-grained token (Administration + Contents: Read and write) |
 
 V Google Cloud musia byť zapnuté **Google Calendar API** a **Google Tasks API**. Na *OAuth consent screen* (alebo v časti *Audience*) pridaj svoj Gmail medzi **Test users**.
+
+## Bezplatný plán Gemini
+
+- Platíš 0 € – bez zadanej karty ti nič nemôžu strhnúť.
+- Počet otázok za minútu a za deň je obmedzený. Keď ho minieš, Jarvis to oznámi a funguje znova neskôr.
+- Google môže bezplatné konverzácie použiť na zlepšovanie AI – nehovor Jarvisovi heslá ani citlivé údaje.
+- Model vyberieš v nastaveniach (zoznam sa načíta podľa tvojho kľúča).
 
 ## Na mobile (Redmi)
 

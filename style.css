@@ -50,3 +50,7 @@ dialog input:not([type=checkbox]), dialog select { background: var(--bg); color:
 .row button { border: 1px solid var(--line); background: transparent; border-radius: 10px; padding: 9px 14px; }
 .row .primary { background: var(--accent); color: #032; border-color: var(--accent); font-weight: 600; }
 .row .danger { color: #f87171; border-color: #7f1d1d; font-size: 13px; }
+.msg.handoff { align-self: flex-start; background: #2a1708; border: 1px solid #c2410c; display: flex; flex-direction: column; gap: 8px; }
+.msg.handoff .prompt { font-size: 14px; color: #fed7aa; max-height: 140px; overflow-y: auto; }
+.msg.handoff a { align-self: flex-start; background: #d97757; color: #fff; text-decoration: none; font-weight: 600; padding: 8px 14px; border-radius: 10px; }
+.msg.handoff .hint { font-size: 12px; color: #fdba74; }

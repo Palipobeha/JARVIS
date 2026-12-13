@@ -17,7 +17,6 @@
     "esbuild": "^0.28.2"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.20.0",
     "docx": "^9.16.2",
     "pptxgenjs": "^4.0.1",
     "xlsx": "^0.18.5"
