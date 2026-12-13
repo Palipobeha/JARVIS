@@ -1,0 +1,26 @@
+{
+  "name": "jarvis",
+  "version": "1.0.0",
+  "description": "Jarvis – osobný hlasový asistent s Claude",
+  "scripts": {
+    "build": "rm -rf dist && esbuild src/main.js --bundle --minify --splitting --format=esm --target=es2020 --outdir=dist --chunk-names=[name]-[hash]"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Palipobeha/jarvis.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Palipobeha/jarvis/issues"
+  },
+  "homepage": "https://github.com/Palipobeha/jarvis#readme",
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "docx": "^9.16.2",
+    "pptxgenjs": "^4.0.1",
+    "xlsx": "^0.18.5"
+  },
+  "private": true
+}

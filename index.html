@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#060a14" />
+  <title>Jarvis</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-state="idle">
+  <header>
+    <button id="new" class="icon" title="Nový rozhovor" aria-label="Nový rozhovor">＋</button>
+    <h1>J.A.R.V.I.S.</h1>
+    <div class="right">
+      <button id="lang" class="pill" title="Jazyk rozpoznávania reči">SK</button>
+      <button id="gear" class="icon" title="Nastavenia" aria-label="Nastavenia">⚙︎</button>
+    </div>
+  </header>
+
+  <main id="log" aria-live="polite"></main>
+
+  <section class="core">
+    <div id="live"></div>
+    <button id="mic" aria-label="Hovoriť">
+      <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+      <span class="dot"></span>
+    </button>
+    <div id="status"></div>
+  </section>
+
+  <form id="form">
+    <input id="input" autocomplete="off" placeholder="Napíš alebo stlač kruh a hovor…" />
+    <button type="submit" aria-label="Odoslať">➤</button>
+  </form>
+
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Nastavenia</h2>
+      <p class="hint">Kľúče sa ukladajú iba v tomto zariadení (v prehliadači). Nikomu ich neposielaj.</p>
+      <label>Claude API kľúč <input id="s-apikey" type="password" placeholder="sk-ant-…" autocomplete="off" /></label>
+      <label>Google Client ID <input id="s-google" placeholder="….apps.googleusercontent.com" autocomplete="off" /></label>
+      <p class="hint">Do Google Cloud ako „Authorized JavaScript origin“ zadaj: <code id="s-origin"></code></p>
+      <label>GitHub token <input id="s-github" type="password" placeholder="github_pat_…" autocomplete="off" /></label>
+      <label>Ako ťa mám oslovovať <input id="s-name" placeholder="napr. Pavol" /></label>
+      <label>Hĺbka premýšľania
+        <select id="s-effort">
+          <option value="low">Rýchla (odporúčané pre hlas)</option>
+          <option value="medium">Stredná</option>
+          <option value="high">Dôkladná (pomalšia, drahšia)</option>
+        </select>
+      </label>
+      <label class="check"><input id="s-speak" type="checkbox" /> Čítať odpovede nahlas</label>
+      <label class="check"><input id="s-conv" type="checkbox" /> Konverzačný režim (po odpovedi znova počúvať)</label>
+      <div class="row">
+        <button id="s-wipe" class="danger">Vymazať všetko</button>
+        <span class="spacer"></span>
+        <button id="s-cancel">Zrušiť</button>
+        <button id="s-save" class="primary">Uložiť</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="dist/main.js"></script>
+</body>
+</html>
