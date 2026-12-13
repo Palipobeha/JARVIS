@@ -6,7 +6,7 @@ const $ = (s) => document.querySelector(s);
 
 // ---------- Nastavenia ----------
 const SETTINGS_KEY = "jarvis.settings";
-const defaults = { geminiKey: "", model: "gemini-flash-latest", thinking: "low", googleClientId: "", githubToken: "", lang: "sk-SK", speak: true, conversation: false, name: "" };
+const defaults = { geminiKey: "", model: "gemini-flash-latest", thinking: "low", voiceSk: "", voiceEn: "", rate: 1.03, pitch: 1, googleClientId: "", githubToken: "", lang: "sk-SK", speak: true, conversation: false, name: "" };
 let settings = { ...defaults, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
@@ -212,6 +212,9 @@ function stopListening() { if (rec && listening) rec.stop(); }
 // ---------- Hlas: čítanie ----------
 function pickVoice(lang) {
   const voices = speechSynthesis.getVoices();
+  const chosen = lang.startsWith("sk") ? settings.voiceSk : settings.voiceEn;
+  const exact = chosen && voices.find((v) => v.voiceURI === chosen);
+  if (exact) return exact;
   const short = lang.slice(0, 2);
   return voices.find((v) => v.lang.replace("_", "-") === lang) || voices.find((v) => v.lang.startsWith(short));
 }
@@ -232,7 +235,8 @@ function speak(text, onDone) {
     u.lang = lang;
     const v = pickVoice(lang);
     if (v) u.voice = v;
-    u.rate = 1.03;
+    u.rate = Number(settings.rate) || 1;
+    u.pitch = Number(settings.pitch) || 1;
     u.onend = next;
     u.onerror = () => { setState("idle"); };
     speechSynthesis.speak(u);
@@ -248,6 +252,9 @@ function openSettings() {
   $("#s-apikey").value = settings.geminiKey;
   fillModels();
   $("#s-thinking").value = settings.thinking;
+  $("#s-rate").value = settings.rate;
+  $("#s-pitch").value = settings.pitch;
+  fillVoices();
   $("#s-google").value = settings.googleClientId;
   $("#s-github").value = settings.githubToken;
   $("#s-name").value = settings.name;
@@ -261,6 +268,10 @@ $("#s-save").addEventListener("click", (e) => {
   settings.geminiKey = $("#s-apikey").value.trim();
   settings.model = $("#s-model").value || settings.model;
   settings.thinking = $("#s-thinking").value;
+  settings.voiceSk = $("#s-voice-sk").value;
+  settings.voiceEn = $("#s-voice-en").value;
+  settings.rate = Number($("#s-rate").value);
+  settings.pitch = Number($("#s-pitch").value);
   settings.googleClientId = $("#s-google").value.trim();
   settings.githubToken = $("#s-github").value.trim();
   settings.name = $("#s-name").value.trim();
@@ -282,6 +293,36 @@ async function fillModels() {
   try { set(await listModels(key)); } catch {}
 }
 $("#s-apikey").addEventListener("change", fillModels);
+
+function fillVoices() {
+  if (!("speechSynthesis" in window)) return;
+  const voices = speechSynthesis.getVoices();
+  const fill = (sel, prefix, current) => {
+    sel.innerHTML = "";
+    sel.add(new Option("Automaticky", ""));
+    voices
+      .filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith(prefix))
+      .forEach((v) => sel.add(new Option(`${v.name} (${v.lang})${v.localService ? "" : " – online"}`, v.voiceURI, false, v.voiceURI === current)));
+    if (sel.options.length === 1) sel.options[0].text = "Žiadny hlas pre tento jazyk – doinštaluj ho v telefóne";
+  };
+  fill($("#s-voice-sk"), "sk", settings.voiceSk);
+  fill($("#s-voice-en"), "en", settings.voiceEn);
+}
+if ("speechSynthesis" in window) speechSynthesis.addEventListener("voiceschanged", () => { if (dlg.open) fillVoices(); });
+
+function testVoice(lang, text) {
+  stopSpeaking();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  const uri = $(lang.startsWith("sk") ? "#s-voice-sk" : "#s-voice-en").value;
+  const v = speechSynthesis.getVoices().find((x) => x.voiceURI === uri) || pickVoice(lang);
+  if (v) u.voice = v;
+  u.rate = Number($("#s-rate").value);
+  u.pitch = Number($("#s-pitch").value);
+  speechSynthesis.speak(u);
+}
+$("#s-test-sk").addEventListener("click", (e) => { e.preventDefault(); testVoice("sk-SK", "Dobrý deň, som Jarvis. Ako vám môžem pomôcť?"); });
+$("#s-test-en").addEventListener("click", (e) => { e.preventDefault(); testVoice("en-GB", "Good day, sir. Jarvis at your service."); });
 $("#s-cancel").addEventListener("click", (e) => { e.preventDefault(); dlg.close(); });
 $("#s-wipe").addEventListener("click", (e) => {
   e.preventDefault();

@@ -54,3 +54,8 @@ dialog input:not([type=checkbox]), dialog select { background: var(--bg); color:
 .msg.handoff .prompt { font-size: 14px; color: #fed7aa; max-height: 140px; overflow-y: auto; }
 .msg.handoff a { align-self: flex-start; background: #d97757; color: #fff; text-decoration: none; font-weight: 600; padding: 8px 14px; border-radius: 10px; }
 .msg.handoff .hint { font-size: 12px; color: #fdba74; }
+.voice { display: flex; gap: 8px; }
+.voice select { flex: 1; min-width: 0; }
+.voice button { background: var(--accent); color: #032; border: none; border-radius: 10px; width: 44px; font-size: 16px; }
+dialog form { max-height: 88vh; overflow-y: auto; }
+input[type=range] { accent-color: var(--accent); }

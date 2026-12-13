@@ -54,6 +54,14 @@
       <label>GitHub token <input id="s-github" type="password" placeholder="github_pat_…" autocomplete="off" /></label>
       <label>Ako ťa mám oslovovať <input id="s-name" placeholder="napr. Pavol" /></label>
       <label class="check"><input id="s-speak" type="checkbox" /> Čítať odpovede nahlas</label>
+      <label>Slovenský hlas
+        <span class="voice"><select id="s-voice-sk"></select><button id="s-test-sk" type="button">▶︎</button></span>
+      </label>
+      <label>Anglický hlas
+        <span class="voice"><select id="s-voice-en"></select><button id="s-test-en" type="button">▶︎</button></span>
+      </label>
+      <label>Rýchlosť reči <input id="s-rate" type="range" min="0.6" max="1.6" step="0.05" /></label>
+      <label>Výška hlasu <input id="s-pitch" type="range" min="0.5" max="1.5" step="0.05" /></label>
       <label class="check"><input id="s-conv" type="checkbox" /> Konverzačný režim (po odpovedi znova počúvať)</label>
       <div class="row">
         <button id="s-wipe" class="danger">Vymazať všetko</button>
