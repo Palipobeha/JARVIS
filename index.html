@@ -42,6 +42,13 @@
       <p class="hint">Kľúče sa ukladajú iba v tomto zariadení (v prehliadači). Nikomu ich neposielaj.</p>
       <label>Gemini API kľúč (zadarmo z aistudio.google.com) <input id="s-apikey" type="password" placeholder="AIza…" autocomplete="off" /></label>
       <label>Model <select id="s-model"></select></label>
+      <label>Premýšľanie
+        <select id="s-thinking">
+          <option value="low">Rýchle (odporúčané pre hlas)</option>
+          <option value="high">Dôkladné (pomalšie)</option>
+          <option value="default">Predvolené podľa modelu</option>
+        </select>
+      </label>
       <label>Google Client ID <input id="s-google" placeholder="….apps.googleusercontent.com" autocomplete="off" /></label>
       <p class="hint">Do Google Cloud ako „Authorized JavaScript origin“ zadaj: <code id="s-origin"></code></p>
       <label>GitHub token <input id="s-github" type="password" placeholder="github_pat_…" autocomplete="off" /></label>

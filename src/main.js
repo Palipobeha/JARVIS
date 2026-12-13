@@ -6,7 +6,7 @@ const $ = (s) => document.querySelector(s);
 
 // ---------- Nastavenia ----------
 const SETTINGS_KEY = "jarvis.settings";
-const defaults = { geminiKey: "", model: "gemini-flash-latest", googleClientId: "", githubToken: "", lang: "sk-SK", speak: true, conversation: false, name: "" };
+const defaults = { geminiKey: "", model: "gemini-flash-latest", thinking: "low", googleClientId: "", githubToken: "", lang: "sk-SK", speak: true, conversation: false, name: "" };
 let settings = { ...defaults, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
@@ -103,11 +103,17 @@ async function ask(userText) {
   messages.push({ role: "user", parts: [{ text: `${nowNote()}\n${userText}` }] });
   setState("thinking");
   setStatus("Premýšľam…");
+  const t0 = Date.now();
+  const ticker = setInterval(() => {
+    const st = $("#status");
+    const base = st.textContent.replace(/ \(\d+ s\)$/, "");
+    if (base) st.textContent = `${base} (${Math.round((Date.now() - t0) / 1000)} s)`;
+  }, 1000);
 
   let finalText = "";
   try {
     for (let i = 0; i < 10; i++) {
-      const data = await generate({ apiKey: settings.geminiKey, model: settings.model, system: systemPrompt(), contents: messages, tools: GEMINI_TOOLS });
+      const data = await generate({ apiKey: settings.geminiKey, model: settings.model, system: systemPrompt(), contents: messages, tools: GEMINI_TOOLS, thinking: settings.thinking });
       const cand = data.candidates?.[0];
       if (!cand?.content?.parts?.length) {
         const why = data.promptFeedback?.blockReason || cand?.finishReason || "prázdna odpoveď";
@@ -149,12 +155,14 @@ async function ask(userText) {
     if (e instanceof GeminiError) {
       if (e.status === 400 && /api key/i.test(msg)) msg = "Neplatný Gemini API kľúč – skontroluj nastavenia.";
       else if (e.status === 429) msg = "Minul sa bezplatný limit Gemini (za minútu alebo za deň). Skús o chvíľu, prípadne zajtra.";
+      else if (e.status === 408) msg = msg + " Skús to znova, prípadne v nastaveniach vyber rýchlejší model.";
       else if (e.status === 404) msg = "Model „" + settings.model + "“ neexistuje – vyber iný v nastaveniach.";
       else msg = "Gemini: " + msg;
     } else if (e instanceof TypeError) msg = "Nedá sa spojiť s Gemini – skontroluj internet.";
     addBubble("tool", "⚠️ " + msg);
     messages.length = startLen; // zahoď nedokončený ťah, aby história ostala platná
   } finally {
+    clearInterval(ticker);
     busy = false;
     saveHistory();
     setStatus("");
@@ -239,6 +247,7 @@ const dlg = $("#settings");
 function openSettings() {
   $("#s-apikey").value = settings.geminiKey;
   fillModels();
+  $("#s-thinking").value = settings.thinking;
   $("#s-google").value = settings.googleClientId;
   $("#s-github").value = settings.githubToken;
   $("#s-name").value = settings.name;
@@ -251,6 +260,7 @@ $("#s-save").addEventListener("click", (e) => {
   e.preventDefault();
   settings.geminiKey = $("#s-apikey").value.trim();
   settings.model = $("#s-model").value || settings.model;
+  settings.thinking = $("#s-thinking").value;
   settings.googleClientId = $("#s-google").value.trim();
   settings.githubToken = $("#s-github").value.trim();
   settings.name = $("#s-name").value.trim();

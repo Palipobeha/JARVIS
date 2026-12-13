@@ -27,21 +27,53 @@ export class GeminiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-export async function generate({ apiKey, model, system, contents, tools }) {
-  const res = await fetch(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents,
-      tools,
-      toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-      generationConfig: { maxOutputTokens: 16000 },
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new GeminiError(res.status, data?.error?.message || res.statusText);
-  return data;
+// Ktoré modely nepodporujú nastavenie úrovne premýšľania (zapamätá sa po prvej chybe)
+const noThinkingLevel = new Set(JSON.parse(localStorage.getItem("jarvis.noThinkingLevel") || "[]"));
+
+async function post(apiKey, model, body, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new GeminiError(res.status, data?.error?.message || res.statusText);
+    return data;
+  } catch (e) {
+    if (e.name === "AbortError") throw new GeminiError(408, "Gemini neodpovedal do " + Math.round(timeoutMs / 1000) + " sekúnd.");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function generate({ apiKey, model, system, contents, tools, thinking = "low", timeoutMs = 60000 }) {
+  const generationConfig = { maxOutputTokens: 16000 };
+  const useLevel = thinking !== "default" && !noThinkingLevel.has(model);
+  if (useLevel) generationConfig.thinkingConfig = { thinkingLevel: thinking };
+  const body = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents,
+    tools,
+    toolConfig: { functionCallingConfig: { mode: "AUTO" } },
+    generationConfig,
+  };
+  try {
+    return await post(apiKey, model, body, timeoutMs);
+  } catch (e) {
+    // starší/iný model nepozná thinkingLevel → skús znova bez neho a zapamätaj si to
+    if (useLevel && e instanceof GeminiError && e.status === 400 && /think/i.test(e.message)) {
+      noThinkingLevel.add(model);
+      localStorage.setItem("jarvis.noThinkingLevel", JSON.stringify([...noThinkingLevel]));
+      delete generationConfig.thinkingConfig;
+      return post(apiKey, model, body, timeoutMs);
+    }
+    throw e;
+  }
 }
 
 export async function listModels(apiKey) {
@@ -56,16 +88,10 @@ export async function listModels(apiKey) {
 // Vyhľadávanie na webe: samostatná požiadavka s nástrojom Google Search
 // (Gemini nedovoľuje spojiť Google Search s vlastnými nástrojmi v jednej požiadavke)
 export async function searchWeb({ apiKey, model, query }) {
-  const res = await fetch(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: `Vyhľadaj na webe a vecne odpovedz (s dátumami a číslami, ak sú dôležité): ${query}` }] }],
-      tools: [{ google_search: {} }],
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new GeminiError(res.status, data?.error?.message || res.statusText);
+  const data = await post(apiKey, model, {
+    contents: [{ role: "user", parts: [{ text: `Vyhľadaj na webe a vecne odpovedz (s dátumami a číslami, ak sú dôležité): ${query}` }] }],
+    tools: [{ google_search: {} }],
+  }, 45000);
   const cand = data.candidates?.[0];
   const answer = (cand?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join("").trim();
   const sources = (cand?.groundingMetadata?.groundingChunks || [])
